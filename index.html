@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VoxMac — Spoken Quant Drills</title>
+<style>
+:root{
+  --bg:#f5f3ec; --panel:#fdfcf8; --fg:#22252d; --mut:#716d60; --line:#dfdacb;
+  --acc:#b3731a; --acc-ink:#fff; --good:#25794b; --bad:#bb4a35; --chip:#ece8dc;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#111318; --panel:#191c23; --fg:#e9e6dc; --mut:#8f8b7e; --line:#2a2d36;
+    --acc:#e5a23c; --acc-ink:#16130a; --good:#4cc384; --bad:#e56a51; --chip:#22252e;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111318; --panel:#191c23; --fg:#e9e6dc; --mut:#8f8b7e; --line:#2a2d36;
+  --acc:#e5a23c; --acc-ink:#16130a; --good:#4cc384; --bad:#e56a51; --chip:#22252e;
+}
+:root[data-theme="light"]{
+  --bg:#f5f3ec; --panel:#fdfcf8; --fg:#22252d; --mut:#716d60; --line:#dfdacb;
+  --acc:#b3731a; --acc-ink:#fff; --good:#25794b; --bad:#bb4a35; --chip:#ece8dc;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--fg);
+  font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  min-height:100dvh;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+main{max-width:540px;margin:0 auto;padding:20px 18px calc(24px + env(safe-area-inset-bottom))}
+header.brand{display:flex;align-items:baseline;gap:10px;margin-bottom:20px}
+header.brand h1{font-size:1.15rem;letter-spacing:.14em;margin:0;font-weight:800}
+header.brand h1 .x{color:var(--acc)}
+header.brand p{margin:0;color:var(--mut);font-size:.8rem}
+.lbl{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);font-weight:700;margin:18px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+.chip{
+  border:1px solid var(--line);background:var(--chip);border-radius:999px;
+  padding:9px 15px;cursor:pointer;font-size:.92rem;
+}
+.chip[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:700}
+.seg{display:flex;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;width:100%}
+.seg button{flex:1;padding:11px 4px;background:var(--panel);border:0;border-right:1px solid var(--line);cursor:pointer;font-size:.92rem}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--acc);color:var(--acc-ink);font-weight:700}
+.row{display:flex;align-items:center;gap:12px}
+.row input[type="range"]{flex:1;accent-color:var(--acc)}
+.check{display:flex;align-items:center;gap:10px;padding:6px 0;cursor:pointer;user-select:none}
+.check input{width:19px;height:19px;accent-color:var(--acc)}
+.go{
+  display:block;width:100%;margin-top:26px;padding:18px;border:0;border-radius:14px;
+  background:var(--acc);color:var(--acc-ink);font-size:1.25rem;font-weight:800;
+  letter-spacing:.06em;cursor:pointer;
+}
+.ghost{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 16px;cursor:pointer}
+.note{color:var(--mut);font-size:.82rem;margin-top:14px}
+.note b{color:var(--fg)}
+.warn{border:1px solid var(--bad);color:var(--bad);border-radius:10px;padding:10px 12px;font-size:.85rem;margin-top:14px}
+.best{color:var(--mut);font-size:.85rem;margin-top:6px}
+/* live screen */
+#live{display:flex;flex-direction:column;min-height:calc(100dvh - 46px)}
+.hud{display:flex;justify-content:space-between;align-items:center}
+.hud .t{font-size:1.5rem;font-weight:700}
+.hud .s{font-size:1.1rem;color:var(--mut)}
+.hud .s b{color:var(--good);font-size:1.35rem}
+.pill{
+  align-self:center;margin-top:18px;display:inline-flex;align-items:center;gap:8px;
+  border:1px solid var(--line);border-radius:999px;padding:6px 14px;
+  font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:var(--mut);
+}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--mut)}
+.pill.listening{color:var(--good);border-color:var(--good)}
+.pill.listening .dot{background:var(--good)}
+.pill.speaking{color:var(--acc);border-color:var(--acc)}
+.pill.speaking .dot{background:var(--acc)}
+@media (prefers-reduced-motion: no-preference){
+  .pill.listening .dot{animation:pulse 1.1s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.25;transform:scale(.7)}}
+}
+.qwrap{flex:1;display:flex;align-items:center;justify-content:center;padding:12px 0;min-height:180px}
+#qtext{font-size:clamp(2.3rem,11vw,3.8rem);font-weight:600;text-align:center;text-wrap:balance;margin:0}
+#qtext.long{font-size:clamp(1.25rem,5.4vw,1.7rem);line-height:1.45;font-family:inherit;font-weight:600}
+#heard{min-height:1.5em;text-align:center;color:var(--mut);font-size:.95rem;font-style:italic;overflow-wrap:anywhere}
+#heard.ok{color:var(--good);font-style:normal;font-weight:700}
+#heard.no{color:var(--bad);font-style:normal;font-weight:700}
+.ctl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:18px}
+.ctl button{padding:16px 6px;font-size:1rem;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.ctl button.end{color:var(--bad);border-color:var(--bad)}
+#typedrow{display:flex;gap:8px;margin-top:12px}
+#typedrow input{
+  flex:1;font:inherit;padding:12px;border-radius:10px;border:1px solid var(--line);
+  background:var(--panel);color:var(--fg);font-size:1.1rem;
+}
+#typedrow button{padding:12px 18px;border-radius:10px;border:0;background:var(--acc);color:var(--acc-ink);font-weight:700;cursor:pointer}
+/* done screen */
+.big{font-size:3.4rem;font-weight:800;margin:8px 0 0}
+.big small{font-size:1.1rem;color:var(--mut);font-weight:400}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:22px 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+.stat .v{font-size:1.5rem;font-weight:700}
+.stat .k{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.newbest{color:var(--good);font-weight:700}
+[hidden]{display:none !important}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<header class="brand">
+  <h1>VOX<span class="x">MAC</span></h1>
+  <p>spoken quant drills · hands-free</p>
+</header>
+
+<section id="setup">
+  <div class="lbl">Drills</div>
+  <div class="chips" id="cats"></div>
+
+  <div class="lbl">Session</div>
+  <div class="seg" id="modes"></div>
+  <div class="best" id="bestline"></div>
+
+  <div class="lbl">Seconds per question</div>
+  <div class="seg" id="winsel"></div>
+
+  <div class="lbl">Voice speed</div>
+  <div class="row">
+    <input type="range" id="rate" min="0.8" max="1.5" step="0.1">
+    <span class="mono" id="rateval" style="width:3ch"></span>
+  </div>
+
+  <label class="check"><input type="checkbox" id="confirmWords"> Say “correct / no” out loud (tones always play)</label>
+
+  <button class="go" id="startBtn">▶ START</button>
+  <div class="row" style="margin-top:12px;gap:10px">
+    <button class="ghost" id="testVoice" style="flex:1">Test voice</button>
+    <button class="ghost" id="testMic" style="flex:1">Test mic</button>
+  </div>
+  <div class="note mono" id="diag" style="overflow-wrap:anywhere"></div>
+  <div id="srwarn" class="warn" hidden>This browser can’t do speech recognition — you can still hear questions and type answers. For full voice mode use Chrome (Android) or Safari (iPhone).</div>
+  <p class="note"><b>On a run:</b> earbuds in, tap START once, keep the screen on (the app requests a wake lock). Say your answer; say <b>“repeat”</b>, <b>“skip”</b>, or <b>“stop”</b> anytime. Fraction answers: say “five over thirty-six.”</p>
+</section>
+
+<section id="live" hidden>
+  <div class="hud">
+    <div class="t mono" id="timer">2:00</div>
+    <div class="s mono"><b id="scOK">0</b> / <span id="scTry">0</span></div>
+  </div>
+  <div class="pill" id="pill"><span class="dot"></span><span id="pilltext">READY</span></div>
+  <div class="qwrap"><p class="mono" id="qtext"></p></div>
+  <div id="heard"></div>
+  <div id="typedrow" hidden>
+    <input id="typed" inputmode="text" autocomplete="off" placeholder="type answer (e.g. 42 or 5/36)">
+    <button id="typedGo">Go</button>
+  </div>
+  <div class="ctl">
+    <button id="btnRepeat">Repeat</button>
+    <button id="btnSkip">Skip</button>
+    <button id="btnEnd" class="end">End</button>
+  </div>
+</section>
+
+<section id="done" hidden>
+  <div class="lbl">Session complete</div>
+  <p class="big" id="finalScore">0 <small>correct</small></p>
+  <p class="newbest" id="bestnote" hidden>New personal best 🎉</p>
+  <div class="stats">
+    <div class="stat"><div class="v mono" id="stTry">0</div><div class="k">answered</div></div>
+    <div class="stat"><div class="v mono" id="stAcc">–</div><div class="k">accuracy</div></div>
+    <div class="stat"><div class="v mono" id="stPace">–</div><div class="k">sec / solve</div></div>
+  </div>
+  <button class="go" id="againBtn">▶ GO AGAIN</button>
+  <button class="ghost" id="setupBtn" style="width:100%;margin-top:10px">Change settings</button>
+</section>
+</main>
+
+<script>
+'use strict';
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const rnd = (a,b) => a + Math.floor(Math.random()*(b-a+1));
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+const gcd = (a,b) => b ? gcd(b,a%b) : a;
+const pause = ms => new Promise(r=>setTimeout(r,ms));
+function frac(n,d){ const g=gcd(n,d); return {n:n/g, d:d/g}; }
+function C(n,k){ let r=1; for(let i=0;i<k;i++) r=r*(n-i)/(i+1); return Math.round(r); }
+function P(n,k){ let r=1; for(let i=0;i<k;i++) r*=(n-i); return r; }
+function fact(n){ let r=1; for(let i=2;i<=n;i++) r*=i; return r; }
+const SUP={0:'⁰',1:'¹',2:'²',3:'³',4:'⁴',5:'⁵',6:'⁶',7:'⁷',8:'⁸',9:'⁹'};
+const sup = n => String(n).split('').map(c=>SUP[c]).join('');
+const ord = n => n + ({1:'st',2:'nd',3:'rd'}[n%10>3||[11,12,13].includes(n%100)?0:n%10]||'th');
+
+/* ---------- question generators ---------- */
+function q(disp, spoken, ans){ return {disp, spoken, ans}; }
+const GEN = {
+  add(){ const a=rnd(2,100), b=rnd(2,100); return q(`${a} + ${b}`, `${a} plus ${b}`, a+b); },
+  sub(){ const a=rnd(2,100), b=rnd(2,100); return q(`${a+b} − ${b}`, `${a+b} minus ${b}`, a); },
+  mul(){ const a=rnd(2,12), b=rnd(2,100); return Math.random()<.5
+      ? q(`${a} × ${b}`, `${a} times ${b}`, a*b) : q(`${b} × ${a}`, `${b} times ${a}`, a*b); },
+  div(){ const a=rnd(2,12), b=rnd(2,100); return q(`${a*b} ÷ ${a}`, `${a*b} divided by ${a}`, b); },
+  pct(){ const p=pick([5,10,15,20,25,30,40,50,75]);
+    const step=100/gcd(p,100); const base=step*rnd(1, Math.max(1,Math.floor(400/step)));
+    return q(`${p}% of ${base}`, `${p} percent of ${base}`, p*base/100); },
+  pow(){ const v=pick(['sq','sq','cube','2n','3n']);
+    if(v==='sq'){ const n=rnd(11,25); return q(`${n}${sup(2)}`, `${n} squared`, n*n); }
+    if(v==='cube'){ const n=rnd(3,12); return q(`${n}${sup(3)}`, `${n} cubed`, n**3); }
+    if(v==='2n'){ const e=rnd(4,10); return q(`2${sup(e)}`, `2 to the ${ord(e)}`, 2**e); }
+    const e=rnd(3,6); return q(`3${sup(e)}`, `3 to the ${ord(e)}`, 3**e); },
+  comb(){ const v=pick(['choose','choose','perm','fact','shake','coins','subsets']);
+    if(v==='choose'){ const n=rnd(6,12), k=rnd(2, n>=9?4:3);
+      return q(`C(${n}, ${k})`, `${n} choose ${k}`, C(n,k)); }
+    if(v==='perm'){ const n=rnd(5,9), k=rnd(2,3);
+      return q(`P(${n}, ${k})`, `${n} permute ${k}`, P(n,k)); }
+    if(v==='fact'){ const n=rnd(4,8); return q(`${n}!`, `${n} factorial`, fact(n)); }
+    if(v==='shake'){ const n=rnd(6,16);
+      return q(`${n} people all shake hands. How many handshakes?`,
+               `${n} people all shake hands with each other. How many handshakes?`, C(n,2)); }
+    if(v==='coins'){ const n=rnd(3,8);
+      return q(`Flip ${n} coins. How many possible outcomes?`,
+               `You flip ${n} coins. How many possible outcomes?`, 2**n); }
+    const n=rnd(4,10);
+    return q(`How many subsets of a ${n}-element set?`,
+             `How many subsets does a ${n} element set have?`, 2**n); },
+  prob(){ const v=pick(['dice','dice','flips','card']);
+    if(v==='dice'){ const s=rnd(2,12); const counts=[1,2,3,4,5,6,5,4,3,2,1];
+      const f=frac(counts[s-2],36);
+      return q(`Two dice: P(sum = ${s})?`,
+               `Roll two dice. Probability the sum is ${s}?`, f); }
+    if(v==='flips'){ const n=rnd(3,6), k=rnd(0,n); const f=frac(C(n,k), 2**n);
+      return q(`${n} coin flips: P(exactly ${k} heads)?`,
+               `${n} fair coin flips. Probability of exactly ${k} heads?`, f); }
+    const c=pick([['a heart',frac(1,4)],['an ace',frac(1,13)],['a king',frac(1,13)],
+                  ['a face card',frac(3,13)],['a red card',frac(1,2)],['a spade',frac(1,4)]]);
+    return q(`One card: P(${c[0]})?`, `Draw one card from a deck. Probability it's ${c[0]}?`, c[1]); },
+};
+const CATS = [
+  ['add','Addition'],['sub','Subtraction'],['mul','Multiplication'],['div','Division'],
+  ['pct','Percentages'],['pow','Powers & squares'],['comb','Combinatorics'],['prob','Probability'],
+];
+
+/* ---------- settings ---------- */
+const DEFAULTS = { cats:['add','sub','mul','div','comb'], mode:'120', win:12, rate:1.1, confirmWords:true };
+let settings = {...DEFAULTS};
+try{ settings = {...DEFAULTS, ...JSON.parse(localStorage.getItem('voxmac.settings')||'{}')}; }catch(e){}
+function saveSettings(){ localStorage.setItem('voxmac.settings', JSON.stringify(settings)); }
+const MODES = [['120','2 min'],['300','5 min'],['inf','Endless']];
+const WINS = [8,12,16,20];
+
+function buildSetup(){
+  $('cats').innerHTML='';
+  for(const [key,label] of CATS){
+    const b=document.createElement('button'); b.className='chip'; b.textContent=label;
+    b.setAttribute('aria-pressed', settings.cats.includes(key));
+    b.onclick=()=>{ const on=b.getAttribute('aria-pressed')==='true';
+      b.setAttribute('aria-pressed', String(!on));
+      settings.cats = on ? settings.cats.filter(c=>c!==key) : [...settings.cats,key];
+      saveSettings(); };
+    $('cats').appendChild(b);
+  }
+  $('modes').innerHTML='';
+  for(const [val,label] of MODES){
+    const b=document.createElement('button'); b.textContent=label;
+    b.setAttribute('aria-pressed', String(settings.mode===val));
+    b.onclick=()=>{ settings.mode=val; saveSettings(); buildSetup(); };
+    $('modes').appendChild(b);
+  }
+  $('winsel').innerHTML='';
+  for(const w of WINS){
+    const b=document.createElement('button'); b.textContent=w+'s';
+    b.setAttribute('aria-pressed', String(settings.win===w));
+    b.onclick=()=>{ settings.win=w; saveSettings(); buildSetup(); };
+    $('winsel').appendChild(b);
+  }
+  $('rate').value=settings.rate; $('rateval').textContent=Number(settings.rate).toFixed(1);
+  $('confirmWords').checked=settings.confirmWords;
+  const best=localStorage.getItem('voxmac.best.'+settings.mode);
+  $('bestline').textContent = (settings.mode!=='inf' && best) ? `Personal best: ${best} correct` : '';
+}
+$('rate').oninput = e=>{ settings.rate=+e.target.value; $('rateval').textContent=Number(settings.rate).toFixed(1); saveSettings(); };
+$('confirmWords').onchange = e=>{ settings.confirmWords=e.target.checked; saveSettings(); };
+
+/* ---------- speech synthesis ---------- */
+let VOICE=null;
+function pickVoice(){
+  const vs=speechSynthesis.getVoices();
+  VOICE = vs.find(v=>/en[-_]US/i.test(v.lang) && /Google|Samantha|natural/i.test(v.name))
+       || vs.find(v=>/^en/i.test(v.lang) && v.default) || vs.find(v=>/^en/i.test(v.lang)) || null;
+}
+if('speechSynthesis' in window){ pickVoice(); speechSynthesis.onvoiceschanged=pickVoice; }
+function speak(text){
+  return new Promise(res=>{
+    if(!('speechSynthesis' in window)) return res();
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text);
+    if(VOICE) u.voice=VOICE;
+    u.rate=settings.rate; u.lang='en-US';
+    let done=false; const fin=()=>{ if(!done){done=true; clearTimeout(t); res();} };
+    u.onend=fin;
+    u.onerror=e=>{ const d=$('diag'); if(d&&!$('setup').hidden) d.textContent='TTS error: '+(e.error||'unknown'); fin(); };
+    const t=setTimeout(fin, 1200 + text.length*90);
+    setStatus('speaking');
+    speechSynthesis.speak(u);
+  });
+}
+
+/* ---------- audio cues ---------- */
+let AC=null;
+function tone(f,t0,dur,type,gain){
+  const o=AC.createOscillator(), g=AC.createGain();
+  o.type=type; o.frequency.value=f; o.connect(g); g.connect(AC.destination);
+  g.gain.setValueAtTime(gain, AC.currentTime+t0);
+  g.gain.exponentialRampToValueAtTime(.001, AC.currentTime+t0+dur);
+  o.start(AC.currentTime+t0); o.stop(AC.currentTime+t0+dur+.05);
+}
+function initAudio(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(AC&&AC.state==='suspended') AC.resume(); }
+function ding(){ if(!AC)return; tone(880,0,.12,'sine',.25); tone(1318,.1,.22,'sine',.25); }
+function buzz(){ if(!AC)return; tone(180,0,.25,'square',.12); }
+
+/* ---------- speech recognition ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+let typedResolver=null;
+if(!SR){ $('srwarn').hidden=false; }
+function listen(ms){
+  return new Promise(resolve=>{
+    let rec=null, done=false;
+    const to=setTimeout(()=>finish(null), Math.max(700,ms));
+    function finish(v){
+      if(done) return; done=true;
+      clearTimeout(to); typedResolver=null;
+      if(rec){ rec.onresult=rec.onend=rec.onerror=null; try{rec.abort();}catch(e){} }
+      if(ses) ses.rec=null;
+      resolve(v);
+    }
+    typedResolver = v=>finish({alts:[v]});
+    if(!SR) return; // typed-only mode: wait for input or timeout
+    try{
+      rec=new SR(); if(ses) ses.rec=rec;
+      rec.lang='en-US'; rec.interimResults=true; rec.maxAlternatives=4;
+      rec.onresult=e=>{
+        let interim='';
+        for(let i=e.resultIndex;i<e.results.length;i++){
+          const r=e.results[i];
+          if(r.isFinal){
+            const alts=[]; for(let j=0;j<r.length;j++) alts.push(r[j].transcript.trim());
+            return finish({alts});
+          }
+          interim += r[0].transcript;
+        }
+        if(interim) showHeard(interim,'');
+      };
+      rec.onerror=e=>{ if(e.error==='not-allowed'){ $('typedrow').hidden=false; } setTimeout(()=>finish(null),350); };
+      rec.onend=()=>setTimeout(()=>finish(null),250);
+      rec.start();
+    }catch(e){ setTimeout(()=>finish(null),400); }
+  });
+}
+$('typedGo').onclick = submitTyped;
+$('typed').addEventListener('keydown', e=>{ if(e.key==='Enter') submitTyped(); });
+function submitTyped(){
+  const v=$('typed').value.trim(); if(!v) return;
+  $('typed').value='';
+  if(typedResolver) typedResolver(v);
+}
+
+/* ---------- answer parsing ---------- */
+const HOMO={for:'four',fore:'four',to:'two',too:'two',won:'one',ate:'eight',tree:'three',
+  free:'three',oh:'zero',o:'zero',sex:'six',sics:'six',fife:'five',nein:'nine'};
+const SMALL={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,
+  eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19};
+const TENS={twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
+const SCALE={thousand:1000,million:1000000};
+const isNumWord=t=> t in SMALL || t in TENS || t in SCALE || t==='hundred' || t==='point' || t==='and';
+function wordsToNum(tokens){
+  let total=0, cur=0, seen=false;
+  for(const t of tokens){
+    if(t==='and') continue;
+    if(t in SMALL){ cur+=SMALL[t]; seen=true; }
+    else if(t in TENS){ cur+=TENS[t]; seen=true; }
+    else if(t==='hundred'){ cur=(cur||1)*100; seen=true; }
+    else if(t in SCALE){ total+=(cur||1)*SCALE[t]; cur=0; seen=true; }
+    else return null;
+  }
+  return seen ? total+cur : null;
+}
+function numFromWords(str){
+  const tokens=str.split(/\s+/).filter(Boolean).map(t=>HOMO[t]||t);
+  // collect runs of number words; keep the last run containing a real number word
+  const runs=[]; let run=[];
+  for(const t of tokens){
+    if(isNumWord(t)) run.push(t);
+    else { if(run.some(x=>x!=='and'&&x!=='point')) runs.push(run); run=[]; }
+  }
+  if(run.some(x=>x!=='and'&&x!=='point')) runs.push(run);
+  if(!runs.length) return null;
+  const r=runs[runs.length-1];
+  const pi=r.indexOf('point');
+  if(pi>=0){
+    const left=wordsToNum(r.slice(0,pi)); if(left==null) return null;
+    let dec=''; for(const t of r.slice(pi+1)){ if(t in SMALL && SMALL[t]<10) dec+=SMALL[t]; else return null; }
+    return dec ? left + Number('0.'+dec) : left;
+  }
+  return wordsToNum(r);
+}
+function numFrom(str){
+  const digits=str.match(/\d+(?:\.\d+)?/g);
+  if(digits) return Number(digits[digits.length-1]);
+  return numFromWords(str);
+}
+function parseAnswer(raw){
+  let s=(' '+raw.toLowerCase()+' ').replace(/[^a-z0-9./ -]/g,' ').replace(/-/g,' ');
+  const m=s.match(/(\d+(?:\.\d+)?)\s*(?:\/|over|out of|outta)\s*(\d+(?:\.\d+)?)/);
+  if(m && Number(m[2])!==0) return {n:Number(m[1]), d:Number(m[2])};
+  const parts=s.split(/\s(?:over|out of|outta)\s/);
+  if(parts.length===2){
+    const a=numFrom(parts[0]), b=numFrom(parts[1]);
+    if(a!=null && b!=null && b!==0) return {n:a, d:b};
+  }
+  const v=numFrom(s);
+  return v==null ? null : {v};
+}
+function matches(p, ans){
+  const pv = p.v!==undefined ? p.v : p.n/p.d;
+  const av = typeof ans==='number' ? ans : ans.n/ans.d;
+  return Math.abs(pv-av) < 1e-9;
+}
+function sayAns(ans){ return typeof ans==='number' ? String(ans) : `${ans.n} over ${ans.d}`; }
+function command(t){
+  if(/\b(repeat|again|what was that|say that)\b/.test(t)) return 'repeat';
+  if(/\b(skip|pass|next)\b/.test(t)) return 'skip';
+  if(/\b(stop|quit|finish|end session|end the session|i'?m done)\b/.test(t)) return 'stop';
+  if(/\bscore\b/.test(t)) return 'score';
+  return null;
+}
+
+/* ---------- UI state ---------- */
+function show(id){ for(const s of ['setup','live','done']) $(s).hidden = s!==id; }
+function setStatus(mode){
+  const p=$('pill'); p.className='pill '+(mode||'');
+  $('pilltext').textContent = mode==='listening'?'LISTENING':mode==='speaking'?'SPEAKING':'READY';
+}
+function showHeard(text, cls){ const h=$('heard'); h.textContent=text?('“'+text+'”'):''; h.className=cls||''; }
+function showQ(qq){ const el=$('qtext'); el.textContent=qq.disp; el.className='mono'+(qq.disp.length>14?' long':''); }
+function fmtTime(ms){ const s=Math.max(0,Math.ceil(ms/1000)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+
+/* ---------- wake lock ---------- */
+let wake=null;
+async function requestWake(){ try{ wake=await navigator.wakeLock?.request('screen'); }catch(e){} }
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && ses?.active) requestWake(); });
+
+/* ---------- session ---------- */
+let ses=null;
+function genQuestion(){
+  for(let i=0;i<6;i++){
+    const qq=GEN[pick(settings.cats)]();
+    if(qq.disp!==ses.lastKey){ ses.lastKey=qq.disp; return qq; }
+  }
+  return GEN[pick(settings.cats)]();
+}
+async function startSession(){
+  if(!settings.cats.length){ alert('Pick at least one drill type.'); return; }
+  initAudio();
+  if(SR && navigator.mediaDevices?.getUserMedia){
+    try{ const st=await navigator.mediaDevices.getUserMedia({audio:true}); st.getTracks().forEach(t=>t.stop()); }
+    catch(e){ $('typedrow').hidden=false; }
+  }
+  if(!SR) $('typedrow').hidden=false;
+  const dur = settings.mode==='inf' ? null : Number(settings.mode)*1000;
+  ses={active:true, correct:0, attempted:0, solveMs:0, start:Date.now(),
+       endAt: dur?Date.now()+dur:null, lastKey:'', rec:null};
+  show('live'); showHeard(''); updateHUD();
+  requestWake();
+  ses.timer=setInterval(()=>{
+    updateHUD();
+    if(ses.endAt && Date.now()>=ses.endAt && ses.active){
+      ses.active=false; try{ses.rec?.abort();}catch(e){} speechSynthesis.cancel();
+    }
+  },250);
+  await speak('Go.');
+  await runLoop();
+  finishSession();
+}
+function updateHUD(){
+  if(!ses) return;
+  $('timer').textContent = ses.endAt ? fmtTime(ses.endAt-Date.now()) : fmtTime(Date.now()-ses.start);
+  $('scOK').textContent=ses.correct; $('scTry').textContent=ses.attempted;
+}
+async function runLoop(){
+  while(ses.active && (!ses.endAt || Date.now()<ses.endAt)){
+    const qq=genQuestion();
+    showQ(qq); showHeard('');
+    await speak(qq.spoken);
+    const t0=Date.now();
+    let qEnd=Date.now()+settings.win*1000;
+    if(ses.endAt) qEnd=Math.min(qEnd, ses.endAt);
+    let solved=false;
+    while(ses.active && Date.now()<qEnd){
+      setStatus('listening');
+      const res=await listen(qEnd-Date.now());
+      if(!ses.active) break;
+      if(!res) continue;
+      const alts=res.alts.map(a=>a.toLowerCase());
+      const cmd=alts.map(command).find(Boolean);
+      if(cmd==='repeat'){ showHeard('repeat',''); await speak(qq.spoken); qEnd=Date.now()+settings.win*1000; if(ses.endAt) qEnd=Math.min(qEnd,ses.endAt); continue; }
+      if(cmd==='skip'){ showHeard('skip',''); break; }
+      if(cmd==='stop'){ ses.active=false; break; }
+      if(cmd==='score'){ await speak(`${ses.correct} out of ${ses.attempted}.`); continue; }
+      let parsed=null, used=res.alts[0];
+      for(let i=0;i<alts.length;i++){ const p=parseAnswer(alts[i]); if(p){ parsed=p; used=res.alts[i]; break; } }
+      if(!parsed){ showHeard(res.alts[0],''); continue; }
+      ses.attempted++;
+      if(matches(parsed, qq.ans)){
+        ses.correct++; ses.solveMs+=Date.now()-t0; solved=true;
+        showHeard(used,'ok'); ding(); updateHUD();
+        if(settings.confirmWords) await speak(pick(['Correct.','Yes.','Good.']));
+        break;
+      }
+      showHeard(used,'no'); buzz(); updateHUD();
+      if(settings.confirmWords) await speak('No.');
+    }
+    if(!solved && ses.active){
+      await speak(`Answer: ${sayAns(qq.ans)}.`);
+    }
+    updateHUD();
+    await pause(200);
+  }
+}
+function finishSession(){
+  clearInterval(ses.timer);
+  try{ wake?.release(); }catch(e){} wake=null;
+  const c=ses.correct, a=ses.attempted;
+  const acc = a ? Math.round(100*c/a) : 0;
+  const paceS = c ? (ses.solveMs/c/1000).toFixed(1) : null;
+  $('finalScore').innerHTML = `${c} <small>correct</small>`;
+  $('stTry').textContent=a;
+  $('stAcc').textContent = a ? acc+'%' : '–';
+  $('stPace').textContent = paceS ?? '–';
+  let newBest=false;
+  if(settings.mode!=='inf'){
+    const k='voxmac.best.'+settings.mode, prev=Number(localStorage.getItem(k)||0);
+    if(c>prev){ localStorage.setItem(k,String(c)); newBest=c>0&&prev>0; if(c>0&&!prev) newBest=true; }
+  }
+  $('bestnote').hidden=!newBest;
+  show('done');
+  const msg = a ? `Done. ${c} correct out of ${a}. ${newBest?'New personal best.':''}` : 'Done.';
+  speak(msg);
+  ses=null;
+}
+
+/* ---------- wire up ---------- */
+$('startBtn').onclick=startSession;
+$('againBtn').onclick=startSession;
+$('setupBtn').onclick=()=>{ buildSetup(); show('setup'); };
+$('btnEnd').onclick=()=>{ if(ses){ ses.active=false; try{ses.rec?.abort();}catch(e){} speechSynthesis.cancel(); } };
+$('btnRepeat').onclick=()=>{ if(typedResolver) typedResolver('repeat'); };
+$('btnSkip').onclick=()=>{ if(typedResolver) typedResolver('skip'); };
+function dsay(t){ const d=$('diag'); if(d) d.textContent=t; }
+async function bootDiag(){
+  const bits=[];
+  bits.push(window.self===window.top ? 'top-level page' : 'inside iframe');
+  bits.push('TTS: '+('speechSynthesis' in window ? (speechSynthesis.getVoices().length+' voices') : 'MISSING'));
+  bits.push('recognition: '+(SR?'available':'MISSING'));
+  try{ const st=await navigator.permissions.query({name:'microphone'}); bits.push('mic permission: '+st.state); }
+  catch(e){ bits.push('mic permission: unknown'); }
+  dsay(bits.join(' · '));
+}
+if('speechSynthesis' in window){ const pv=pickVoice; speechSynthesis.onvoiceschanged=()=>{ pv(); bootDiag(); }; }
+$('testVoice').onclick=async ()=>{
+  initAudio();
+  dsay('Speaking now — you should hear a voice. Hear nothing? Turn volume up; on iPhone flip the silent/mute switch OFF.');
+  await speak('Seventeen times twenty four. Ten choose three. You will hear questions like these.');
+  dsay('Voice test finished. If you heard nothing: volume, mute switch, or this host is blocking audio.');
+};
+$('testMic').onclick=async ()=>{
+  initAudio();
+  if(!SR){ dsay('No speech recognition in this browser. Typed answers still work.'); return; }
+  dsay('Requesting microphone permission…');
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:true});
+    st.getTracks().forEach(t=>t.stop());
+    dsay('Mic permission OK. Say a number out loud now…');
+  }catch(e){
+    dsay('MIC BLOCKED ('+e.name+'). This page/host is not allowing microphone access — tell Claude, we will move hosting.');
+    return;
+  }
+  const res=await listen(7000);
+  if(res){ const p=parseAnswer(res.alts[0].toLowerCase());
+    dsay('Heard: “'+res.alts[0]+'”'+(p?' → parsed as '+(p.v!==undefined?p.v:p.n+'/'+p.d):' (did not parse as a number)'));
+    await speak(p ? `I heard ${p.v!==undefined?p.v:p.n+' over '+p.d}.` : 'I heard you, but not a number.');
+  } else dsay('Mic opened but recognition heard nothing / returned no result.');
+};
+buildSetup();
+bootDiag();
+</script>
+</body>
+</html>
